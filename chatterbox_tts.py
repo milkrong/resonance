@@ -10,18 +10,18 @@ import modal
 # Use this to test locally:
 # modal run chatterbox_tts.py \
 #   --prompt "Hello from Chatterbox [chuckle]." \
-#   --voice-key "voices/system/<voice-id>"
+#   --voice-key "voices/system/cmpv9k9us000041z9cacd94n7"
 
 # Use this to test CURL:
-# curl -X POST "https://<your-modal-endpoint>/generate" \
+# curl -X POST "https://milkrong121--chatterbox-tts-chatterbox-serve.modal.run/generate" \
 #   -H "Content-Type: application/json" \
 #   -H "X-Api-Key: <your-api-key>" \
-#   -d '{"prompt": "Hello from Chatterbox [chuckle].", "voice_key": "voices/system/<voice-id>"}' \
+#   -d '{"prompt": "Hello from Chatterbox [chuckle], I am Eric from New York.", "voice_key": "voices/system/cmpv9k9us000041z9cacd94n7"}' \
 #   --output output.wav
 
 # R2 cloud bucket mount (read-only, replaces Modal Volume)
-R2_BUCKET_NAME = "<bucket-name>"
-R2_ACCOUNT_ID = "<account-id>"
+R2_BUCKET_NAME = "resonance"
+R2_ACCOUNT_ID = "1886d02e384139a3f0afb384dae28dbf"
 R2_MOUNT_PATH = "/r2"
 r2_bucket = modal.CloudBucketMount(
     R2_BUCKET_NAME,
