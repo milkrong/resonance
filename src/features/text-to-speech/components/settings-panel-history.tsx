@@ -33,10 +33,10 @@ export function SettingsPanelHistory() {
 
         </div>
         <p className="font-semibold tracking-tight text-foreground">
-          No generations yet
+          暂无生成记录
         </p>
         <p className="max-w-48 text-center text-xs text-muted-foreground">
-          Generate some audio and it will appear here
+          生成一些音频后将会显示在这里
         </p>
       </div>
     );

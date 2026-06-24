@@ -1,14 +1,13 @@
-import { z } from "zod";
-import { createEnv } from "@t3-oss/env-nextjs";
+import { z } from 'zod';
+import { createEnv } from '@t3-oss/env-nextjs';
 
 export const env = createEnv({
   server: {
-    POLAR_ACCESS_TOKEN: z.string().min(1),
-    POLAR_SERVER: z.enum(["sandbox", "production"]).default("sandbox"),
-    POLAR_PRODUCT_ID: z.string().min(1),
-    POLAR_METER_VOICE_CREATION: z.string().min(1),
-    POLAR_METER_TTS_GENERATION: z.string().min(1),
-    POLAR_METER_TTS_PROPERTY: z.string().min(1),
+    // Creem (Merchant of Record) payment provider.
+    CREEM_API_KEY: z.string().min(1),
+    CREEM_SERVER: z.enum(["test", "production"]).default("test"),
+    CREEM_PRODUCT_ID: z.string().min(1),
+    CREEM_WEBHOOK_SECRET: z.string().min(1),
     DATABASE_URL: z.string().min(1),
     APP_URL: z.string().min(1),
     R2_ACCOUNT_ID: z.string().min(1),

@@ -32,11 +32,11 @@ export function VoicesList({ title, voices }: VoicesListProps) {
           </div>
 
           <p className="text-lg font-semibold tracking-tight text-foreground">
-            No voices found
+            未找到语音
           </p>
 
           <p className="max-w-md text-center text-sm text-muted-foreground">
-            {title} will appear here
+            {title}将显示在此处
           </p>
         </div>
       </div>

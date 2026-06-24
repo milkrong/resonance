@@ -43,9 +43,9 @@ export function VoiceCreateDialog({
   const handleError = useCallback(
     (message: string) => {
       if (message === "SUBSCRIPTION_REQUIRED") {
-        toast.error("Subscription required", {
+        toast.error("需要订阅", {
           action: {
-            label: "Subscribe",
+            label: "订阅",
             onClick: () => checkout(),
           },
         });
@@ -62,10 +62,9 @@ export function VoiceCreateDialog({
         {children && <DrawerTrigger asChild>{children}</DrawerTrigger>}
         <DrawerContent>
           <DrawerHeader>
-            <DrawerTitle>Create custom voice</DrawerTitle>
+            <DrawerTitle>创建自定义语音</DrawerTitle>
             <DrawerDescription>
-              Upload or record an audio sample to add a new voice to your
-              library.
+              上传或录制音频样本，将新语音添加到您的语音库。
             </DrawerDescription>
           </DrawerHeader>
           <VoiceCreateForm
@@ -75,7 +74,7 @@ export function VoiceCreateDialog({
               <DrawerFooter>
                 {submit}
                 <DrawerClose asChild>
-                  <Button variant="outline">Cancel</Button>
+                  <Button variant="outline">取消</Button>
                 </DrawerClose>
               </DrawerFooter>
             )}
@@ -90,9 +89,9 @@ export function VoiceCreateDialog({
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent>
         <DialogHeader className="text-left">
-          <DialogTitle>Create custom voice</DialogTitle>
+          <DialogTitle>创建自定义语音</DialogTitle>
           <DialogDescription>
-            Upload or record an audio sample to add a new voice to your library.
+            上传或录制音频样本，将新语音添加到您的语音库。
           </DialogDescription>
         </DialogHeader>
         <VoiceCreateForm onError={handleError} />

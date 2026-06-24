@@ -1,7 +1,6 @@
 import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
-import { polar } from "@/lib/polar";
-import { env } from "@/lib/env";
+import { hasActiveSubscription } from "@/lib/billing-store";
 import { TRPCError } from "@trpc/server";
 import { chatterbox } from "@/lib/chatterbox-client";
 import { prisma } from "@/lib/db";
@@ -57,21 +56,7 @@ export const generationsRouter = createTRPCRouter({
     )
     .mutation(async ({ input, ctx }) => {
       // Check for active subscription before generation
-      try {
-        const customerState = await polar.customers.getStateExternal({
-          externalId: ctx.orgId,
-        });
-        const hasActiveSubscription =
-          (customerState.activeSubscriptions ?? []).length > 0;
-        if (!hasActiveSubscription) {
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: "SUBSCRIPTION_REQUIRED",
-          });
-        }
-      } catch (err) {
-        if (err instanceof TRPCError) throw err;
-        // Customer doesn't exist in Polar yet -> no subscription
+      if (!(await hasActiveSubscription(ctx.orgId))) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "SUBSCRIPTION_REQUIRED",
@@ -96,14 +81,14 @@ export const generationsRouter = createTRPCRouter({
       if (!voice) {
         throw new TRPCError({
           code: "NOT_FOUND",
-          message: "Voice not found",
+          message: "未找到声音",
         });
       }
 
       if (!voice.r2ObjectKey) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "Voice audio not available",
+          message: "声音音频不可用",
         });
       }
 
@@ -129,14 +114,14 @@ export const generationsRouter = createTRPCRouter({
       if (error) {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to generate audio",
+          message: "音频生成失败",
         });
       }
 
       if (!(data instanceof ArrayBuffer)) {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
-          message: "Invalid audio response",
+          message: "音频响应无效",
         });
       }
 
@@ -197,32 +182,20 @@ export const generationsRouter = createTRPCRouter({
 
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to store generated audio",
+          message: "保存生成的音频失败",
         });
       }
 
       if (!generationId || !r2ObjectKey) {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to store generated audio",
+          message: "保存生成的音频失败",
         });
       }
 
-      // Ingest usage event to Polar (fire-and-forget, don't block response)
-      polar.events
-        .ingest({
-          events: [
-            {
-              name: env.POLAR_METER_TTS_GENERATION,
-              externalCustomerId: ctx.orgId,
-              metadata: { [env.POLAR_METER_TTS_PROPERTY]: input.text.length },
-              timestamp: new Date(),
-            },
-          ],
-        })
-        .catch(() => {
-          // Silently fail - don't break the user experience for metering errors
-        });
+      // Usage is recorded on the Generation row above; Creem has no usage
+      // metering API, so the current month's spend is estimated from those
+      // rows in billing.getStatus.
 
       return {
         id: generationId,

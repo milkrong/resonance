@@ -1,8 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { parseBuffer } from "music-metadata";
 import { z } from "zod";
-import { polar } from "@/lib/polar";
-import { env } from "@/lib/env";
+import { hasActiveSubscription } from "@/lib/billing-store";
 import { prisma } from "@/lib/db";
 import { uploadAudio } from "@/lib/r2";
 import { VOICE_CATEGORIES } from "@/features/voices/data/voice-categories";
@@ -22,21 +21,11 @@ export async function POST(request: Request) {
   const { userId, orgId } = await auth();
 
   if (!userId || !orgId) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return Response.json({ error: "未授权" }, { status: 401 });
   }
 
-    // Check for active subscription before voice creation
-  try {
-    const customerState = await polar.customers.getStateExternal({
-      externalId: orgId,
-    });
-    const hasActiveSubscription =
-      (customerState.activeSubscriptions ?? []).length > 0;
-    if (!hasActiveSubscription) {
-      return Response.json({ error: "SUBSCRIPTION_REQUIRED" }, { status: 403 });
-    }
-  } catch {
-    // Customer doesn't exist in Polar yet -> no subscription
+  // Check for active subscription before voice creation
+  if (!(await hasActiveSubscription(orgId))) {
     return Response.json({ error: "SUBSCRIPTION_REQUIRED" }, { status: 403 });
   }
 
@@ -52,7 +41,7 @@ export async function POST(request: Request) {
   if (!validation.success) {
     return Response.json(
       {
-        error: "Invalid input",
+        error: "输入有误",
         issues: validation.error.issues,
       },
       { status: 400 },
@@ -65,14 +54,14 @@ export async function POST(request: Request) {
 
   if (!fileBuffer.byteLength) {
     return Response.json(
-      { error: "Please upload an audio file" },
+      { error: "请上传音频文件" },
       { status: 400 },
     );
   }
 
   if (fileBuffer.byteLength > MAX_UPLOAD_SIZE_BYTES) {
     return Response.json(
-      { error: "Audio file exceeds the 20 MB size limit" },
+      { error: "音频文件超过 20 MB 大小限制" },
       { status: 413 },
     );
   }
@@ -81,7 +70,7 @@ export async function POST(request: Request) {
 
   if (!contentType) {
     return Response.json(
-      { error: "Missing Content-Type header" },
+      { error: "缺少 Content-Type 请求头" },
       { status: 400 },
     );
   }
@@ -100,7 +89,7 @@ export async function POST(request: Request) {
     duration = metadata.format.duration ?? 0;
   } catch {
     return Response.json(
-      { error: "File is not a valid audio file" },
+      { error: "文件不是有效的音频文件" },
       { status: 422 },
     );
   }
@@ -108,7 +97,7 @@ export async function POST(request: Request) {
   if (duration < MIN_AUDIO_DURATION_SECONDS) {
     return Response.json(
       {
-        error: `Audio too short (${duration.toFixed(1)}s). Minimum duration is ${MIN_AUDIO_DURATION_SECONDS} seconds.`,
+        error: `音频太短（${duration.toFixed(1)} 秒）。最短时长为 ${MIN_AUDIO_DURATION_SECONDS} 秒。`,
       },
       { status: 422 },
     );
@@ -160,29 +149,15 @@ export async function POST(request: Request) {
     }
 
     return Response.json(
-      { error: "Failed to create voice. Please retry." },
+      { error: "创建声音失败，请重试。" },
       { status: 500 },
     );
   }
 
-  // Ingest usage event to Polar (fire-and-forget, don't block response)
-  polar.events
-    .ingest({
-      events: [
-        {
-          name: env.POLAR_METER_VOICE_CREATION,
-          externalCustomerId: orgId,
-          metadata: {},
-          timestamp: new Date(),
-        },
-      ],
-    })
-    .catch(() => {
-      // Silently fail - don't break the user experience for metering errors
-    });
+  // Creem has no usage metering API; voice creation is recorded as a Voice row.
 
   return Response.json(
-    { name, message: "Voice created successfully" },
+    { name, message: "声音创建成功" },
     { status: 201 },
   );
 };

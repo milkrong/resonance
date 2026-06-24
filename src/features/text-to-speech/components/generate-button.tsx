@@ -26,10 +26,10 @@ export function GenerateButton({
       {isSubmitting ? (
         <>
           <Spinner className="size-3" />
-          Generating...
+          生成中…
         </>
       ): (
-        "Generate speech"
+        "生成语音"
       )}
     </Button>
   );

@@ -11,8 +11,8 @@ import { useAppForm } from "@/hooks/use-app-form";
 import { useCheckout } from "@/features/billing/hooks/use-checkout";
 
 const ttsFormSchema = z.object({
-  text: z.string().min(1, "Please enter some text"),
-  voiceId: z.string().min(1, "Please select a voice"),
+  text: z.string().min(1, "请输入一些文本"),
+  voiceId: z.string().min(1, "请选择一个声音"),
   temperature: z.number(),
   topP: z.number(),
   topK: z.number(),
@@ -66,16 +66,16 @@ export function TextToSpeechForm({
           repetitionPenalty: value.repetitionPenalty,
         });
 
-        toast.success("Audio generated successfully!");
+        toast.success("音频生成成功！");
         router.push(`/text-to-speech/${data.id}`);
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "Failed to generate audio";
+          error instanceof Error ? error.message : "音频生成失败";
 
         if (message === "SUBSCRIPTION_REQUIRED") {
-          toast.error("Subscription required", {
+          toast.error("需要订阅", {
             action: {
-              label: "Subscribe",
+              label: "订阅",
               onClick: () => checkout(),
             },
           });

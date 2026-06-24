@@ -102,22 +102,22 @@ export function DashboardSidebar() {
 
   const mainMenuItems: MenuItem[] = [
     {
-      title: "Dashboard",
+      title: "仪表盘",
       url: "/",
       icon: Home,
     },
     {
-      title: "Explore voices",
+      title: "探索语音",
       url: "/voices",
       icon: LayoutGrid,
     },
     {
-      title: "Text to speech",
+      title: "文字转语音",
       url: "/text-to-speech",
       icon: AudioLines,
     },
     {
-      title: "Voice cloning",
+      title: "声音克隆",
       icon: Volume2,
       onClick: () => setVoiceDialogOpen(true),
     },
@@ -125,12 +125,12 @@ export function DashboardSidebar() {
 
   const othersMenuItems: MenuItem[] = [
     {
-      title: "Settings",
+      title: "设置",
       icon: Settings,
       onClick: () => clerk.openOrganizationProfile(),
     },
     {
-      title: "Help and support",
+      title: "帮助与支持",
       url: "mailto:business@codewithantonio.com",
       icon: Headphones,
     },
@@ -154,7 +154,7 @@ export function DashboardSidebar() {
             className="rounded-sm"
           />
           <span className="group-data-[collapsible=icon]:hidden font-semibold text-lg tracking-tighter text-foreground">
-            Resonance
+            Resonance 声涌
           </span>
           <SidebarTrigger className="ml-auto lg:hidden" />
         </div>
@@ -190,7 +190,7 @@ export function DashboardSidebar() {
       <SidebarContent>
         <NavSection items={mainMenuItems} pathname={pathname} />
         <NavSection
-          label="Others"
+          label="其他"
           items={othersMenuItems}
           pathname={pathname}
         />

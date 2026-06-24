@@ -66,7 +66,7 @@ export function VoiceRecorder({
           size="sm"
           onClick={resetRecording}
         >
-          Try again
+          重试
         </Button>
       </div>
     );
@@ -95,7 +95,7 @@ export function VoiceRecorder({
           variant="ghost"
           size="icon-sm"
           onClick={togglePlay}
-          title={isPlaying ? "Pause" : "Play"}
+          title={isPlaying ? "暂停" : "播放"}
         >
           {isPlaying ? (
             <Pause className="size-4" />
@@ -108,7 +108,7 @@ export function VoiceRecorder({
           variant="ghost"
           size="icon-sm"
           onClick={handleReRecord}
-          title="Re-record"
+          title="重新录制"
         >
           <RotateCcw className="size-4" />
         </Button>
@@ -117,7 +117,7 @@ export function VoiceRecorder({
           variant="ghost"
           size="icon-sm"
           onClick={handleReRecord}
-          title="Remove"
+          title="移除"
         >
           <X className="size-4" />
         </Button>
@@ -139,7 +139,7 @@ export function VoiceRecorder({
               onClick={handleStop}
             >
               <Square className="size-3" />
-              Stop
+              停止
             </Button>
          </div>
       </div>
@@ -159,10 +159,10 @@ export function VoiceRecorder({
 
       <div className="flex flex-col items-center gap-1.5">
         <p className="text-base font-semibold tracking-tight">
-          Record your voice
+          录制您的语音
         </p>
         <p className="text-center text-sm text-muted-foreground">
-          Click record to start capturing audio
+          点击录制开始采集音频
         </p>
       </div>
       <Button
@@ -172,7 +172,7 @@ export function VoiceRecorder({
         onClick={startRecording}
       >
         <Mic className="size-3.5" />
-        Record
+        录制
       </Button>
     </div>
   );

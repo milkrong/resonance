@@ -44,7 +44,7 @@ export function QuickActionCard({
           asChild
         >
           <Link href={href}>
-            Try now
+            立即体验
             <ArrowRight className="size-3" />
           </Link>
         </Button>

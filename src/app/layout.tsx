@@ -4,6 +4,7 @@ import "./globals.css";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "@/components/ui/sonner";
 import { ClerkProvider } from "@clerk/nextjs";
+import { zhCN } from "@clerk/localizations";
 import { TRPCReactProvider } from "@/trpc/client";
 
 const inter = Inter({
@@ -18,10 +19,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Resonance",
-    template: "%s | Resonance"
+    default: "Resonance 声涌",
+    template: "%s | Resonance 声涌"
   },
-  description: "AI-powered text-to-speech and voice cloning platform",
+  description: "AI 驱动的文字转语音与声音克隆平台",
 };
 
 export default function RootLayout({
@@ -30,9 +31,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <ClerkProvider>
+    <ClerkProvider localization={zhCN}>
       <TRPCReactProvider>
-        <html lang="en">
+        <html lang="zh-CN">
           <body
             className={`${inter.variable} ${geistMono.variable} antialiased`}
           >

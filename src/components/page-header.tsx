@@ -27,13 +27,13 @@ export function PageHeader({
          <Button variant="outline" size="sm" asChild>
             <Link href="mailto:business@codewithantonio.com">
               <ThumbsUp />
-              <span className="hidden lg:block">Feedback</span>
+              <span className="hidden lg:block">反馈</span>
             </Link>
          </Button>
          <Button variant="outline" size="sm" asChild>
           <Link href="mailto:business@codewithantonio.com">
             <Headphones />
-            <span className="hidden lg:block">Need help?</span>
+            <span className="hidden lg:block">需要帮助？</span>
           </Link>
         </Button>
       </div>

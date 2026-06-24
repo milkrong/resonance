@@ -7,9 +7,9 @@ import { useCheckout } from "@/features/billing/hooks/use-checkout";
 import { useTRPC } from "@/trpc/client";
 
 function formatCurrency(cents: number): string {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("zh-CN", {
     style: "currency",
-    currency: "USD",
+    currency: "CNY",
   }).format(cents / 100);
 }
 
@@ -20,10 +20,10 @@ function UpgradeCard() {
     <div className="flex flex-col gap-3">
       <div>
         <p className="text-sm font-semibold tracking-tight text-foreground">
-          Pay as you go
+          按量付费
         </p>
         <p className="text-xs text-muted-foreground mt-1">
-          Generate speech starting at $0.30 per 1,000 characters
+          生成语音低至每 1,000 字符 ¥0.30 起
         </p>
       </div>
       <Button
@@ -36,10 +36,10 @@ function UpgradeCard() {
         {isCheckoutPending ? (
           <>
             <Spinner className="size-3" />
-            Redirecting...
+            正在跳转…
           </>
         ) : (
-          "Upgrade"
+          "升级"
         )}
       </Button>
     </div>
@@ -68,13 +68,13 @@ function UsageCard({
     <div className="flex flex-col gap-3">
       <div>
         <p className="text-sm font-semibold tracking-tight text-foreground">
-          Current usage
+          当前用量
         </p>
         <p className="text-xl font-bold tracking-tight text-foreground mt-1">
           {formatCurrency(estimatedCostCents)}
         </p>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Estimated this period
+          本周期预估
         </p>
       </div>
       <Button
@@ -87,10 +87,10 @@ function UsageCard({
         {portalMutation.isPending ? (
           <>
             <Spinner className="size-3" />
-            Redirecting...
+            正在跳转…
           </>
         ) : (
-          "Manage Subscription"
+          "管理订阅"
         )}
       </Button>
     </div>

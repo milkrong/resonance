@@ -19,10 +19,17 @@ import {
   Check,
   ChevronsUpDown,
   Globe,
+  MapPin,
   Layers,
   AlignLeft,
 } from "lucide-react";
-import locales from "locale-codes";
+import {
+  COUNTRY_OPTIONS,
+  DEFAULT_COUNTRY,
+  DEFAULT_LANGUAGE,
+  languagesForCountry,
+  defaultLanguageForCountry,
+} from "@/features/voices/data/countries";
 
 import { cn, formatFileSize } from "@/lib/utils";
 import { useAudioPlayback } from "@/hooks/use-audio-playback";
@@ -64,21 +71,15 @@ import {
 } from "@/features/voices/data/voice-categories";
 import { VoiceRecorder } from "./voice-recorder";
 
-const LANGUAGE_OPTIONS = locales.all
-  .filter((l) => l.tag && l.tag.includes("-") && l.name)
-  .map((l) => ({
-    value: l.tag,
-    label: l.location ? `${l.name} (${l.location})` : l.name,
-  }));
-
 const voiceCreateFormSchema = z.object({
-  name: z.string().min(1, "Name is required"),
+  name: z.string().min(1, "请填写声音名称"),
   file: z
-    .instanceof(File, { message: "An audio file is required" })
+    .instanceof(File, { message: "请上传音频文件" })
     .nullable()
-    .refine((f) => f !== null, "An audio file is required"),
-  category: z.string().min(1, "A category is required"),
-  language: z.string().min(1, "A language is required"),
+    .refine((f) => f !== null, "请上传音频文件"),
+  category: z.string().min(1, "请选择分类"),
+  country: z.string().min(1, "请选择国家／地区"),
+  language: z.string().min(1, "请选择语言"),
   description: z.string(),
 });
 
@@ -164,23 +165,23 @@ function FileDropzone({
 
       <div className="flex flex-col items-center gap-1.5">
         <p className="text-base font-semibold tracking-tight">
-          Upload your audio file
+          上传音频文件
         </p>
 
         <p className="text-center text-sm text-muted-foreground">
-          Supports all audio formats, max size 20MB
+          支持所有音频格式，最大 20MB
         </p>
       </div>
 
        <Button type="button" variant="outline" size="sm">
           <FolderOpen className="size-3.5" />
-          Upload file
+          上传文件
         </Button>
     </div>
   )
 };
 
-function LanguageCombobox({
+function CountryCombobox({
   value,
   onChange,
   isInvalid,
@@ -191,8 +192,7 @@ function LanguageCombobox({
 }) {
   const [open, setOpen] = useState(false);
 
-  const selectedLabel =
-    LANGUAGE_OPTIONS.find((l) => l.value === value)?.label ?? "";
+  const selected = COUNTRY_OPTIONS.find((c) => c.code === value);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -209,19 +209,90 @@ function LanguageCombobox({
           )}
         >
           <div className="flex items-center gap-2 truncate">
-            <Globe className="size-4 shrink-0 text-muted-foreground" />
-            {value ? selectedLabel : "Select language..."}
+            <MapPin className="size-4 shrink-0 text-muted-foreground" />
+            {selected ? `${selected.flag} ${selected.name}` : "选择国家／地区…"}
           </div>
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
         <Command>
-          <CommandInput placeholder="Search language..." />
+          <CommandInput placeholder="搜索国家／地区…" />
           <CommandList>
-            <CommandEmpty>No language found.</CommandEmpty>
+            <CommandEmpty>未找到国家／地区。</CommandEmpty>
             <CommandGroup>
-              {LANGUAGE_OPTIONS.map((lang) => (
+              {COUNTRY_OPTIONS.map((country) => (
+                <CommandItem
+                  key={country.code}
+                  value={`${country.name} ${country.code}`}
+                  onSelect={() => {
+                    onChange(country.code);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="mr-2">{country.flag}</span>
+                  {country.name}
+                  <Check
+                    className={cn(
+                      "ml-auto size-4",
+                      value === country.code ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+function LanguageCombobox({
+  country,
+  value,
+  onChange,
+  isInvalid,
+}: {
+  country: string;
+  value: string;
+  onChange: (value: string) => void;
+  isInvalid?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const options = languagesForCountry(country);
+  const selectedLabel = options.find((l) => l.value === value)?.label ?? "";
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          aria-invalid={isInvalid}
+          disabled={options.length === 0}
+          className={cn(
+            "h-9 w-full justify-between font-normal",
+            !value && "text-muted-foreground",
+          )}
+        >
+          <div className="flex items-center gap-2 truncate">
+            <Globe className="size-4 shrink-0 text-muted-foreground" />
+            {value ? selectedLabel : "选择语言…"}
+          </div>
+          <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
+        <Command>
+          <CommandInput placeholder="搜索语言…" />
+          <CommandList>
+            <CommandEmpty>未找到语言。</CommandEmpty>
+            <CommandGroup>
+              {options.map((lang) => (
                 <CommandItem
                   key={lang.value}
                   value={lang.label}
@@ -293,7 +364,7 @@ export function VoiceCreateForm({
 
       if (!response.ok) {
         const body = await response.json();
-        throw new Error(body.error ?? "Failed to create voice");
+        throw new Error(body.error ?? "创建声音失败");
       }
 
       return response.json();
@@ -305,7 +376,8 @@ export function VoiceCreateForm({
       name: "",
       file: null as File | null,
       category: "GENERAL" as string,
-      language: "en-US",
+      country: DEFAULT_COUNTRY,
+      language: DEFAULT_LANGUAGE,
       description: "",
     },
     validators: {
@@ -321,14 +393,14 @@ export function VoiceCreateForm({
           description: value.description || undefined,
          });
 
-         toast.success("Voice created successfully!");
+         toast.success("声音创建成功！");
          queryClient.invalidateQueries({
           queryKey: trpc.voices.getAll.queryKey(),
         });
         form.reset();
       } catch (error) {
         const message =
-          error instanceof Error ? error.message : "Failed to create voice";
+          error instanceof Error ? error.message : "创建声音失败";
         
         if (onError) {
           onError(message);
@@ -368,11 +440,11 @@ export function VoiceCreateForm({
                   <TabsList className="h-11! w-full">
                     <TabsTrigger value="upload">
                       <Upload className="size-3.5" />
-                      Upload
+                      上传
                     </TabsTrigger>
                     <TabsTrigger value="record">
                       <Mic className="size-3.5" />
-                      Record
+                      录制
                     </TabsTrigger>
                   </TabsList>
                   <TabsContent value="upload">
@@ -410,7 +482,7 @@ export function VoiceCreateForm({
                   </div>
                   <Input
                     id={field.name}
-                    placeholder="Voice Label"
+                    placeholder="声音名称"
                     aria-invalid={isInvalid}
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
@@ -441,8 +513,8 @@ export function VoiceCreateForm({
                     onValueChange={field.handleChange}
                   >
                     <SelectTrigger className="w-full pl-10">
-                      <SelectValue 
-                        placeholder="Select category..."
+                      <SelectValue
+                        placeholder="选择分类…"
                       />
                     </SelectTrigger>
                     <SelectContent>
@@ -460,6 +532,30 @@ export function VoiceCreateForm({
           }}
         </form.Field>
 
+        <form.Field name="country">
+          {(field) => {
+            const isInvalid =
+              field.state.meta.isTouched && !field.state.meta.isValid;
+            return (
+              <Field data-invalid={isInvalid}>
+                <CountryCombobox
+                  value={field.state.value}
+                  onChange={(country) => {
+                    field.handleChange(country);
+                    // Reset the language to the country's default locale.
+                    form.setFieldValue(
+                      "language",
+                      defaultLanguageForCountry(country),
+                    );
+                  }}
+                  isInvalid={isInvalid}
+                />
+                {isInvalid && <FieldError errors={field.state.meta.errors} />}
+              </Field>
+            );
+          }}
+        </form.Field>
+
         <form.Field name="language">
           {(field) => {
             const isInvalid =
@@ -467,6 +563,7 @@ export function VoiceCreateForm({
             return (
               <Field data-invalid={isInvalid}>
                 <LanguageCombobox
+                  country={form.getFieldValue("country")}
                   value={field.state.value}
                   onChange={field.handleChange}
                   isInvalid={isInvalid}
@@ -490,7 +587,7 @@ export function VoiceCreateForm({
                   </div>
                   <Textarea
                     id={field.name}
-                    placeholder="Describe this voice..."
+                    placeholder="描述这个声音…"
                     aria-invalid={isInvalid}
                     value={field.state.value}
                     onChange={(e) => field.handleChange(e.target.value)}
@@ -514,7 +611,7 @@ export function VoiceCreateForm({
         {({ isSubmitting }) => {
           const submitButton = (
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Creating..." : "Create Voice"}
+              {isSubmitting ? "创建中…" : "创建声音"}
             </Button>
           );
 

@@ -20,8 +20,8 @@ function VoicesContent() {
 
   return (
     <>
-      <VoicesList title="Team Voices" voices={data.custom} />
-      <VoicesList title="Built-in Voices" voices={data.system} />
+      <VoicesList title="团队语音" voices={data.custom} />
+      <VoicesList title="内置语音" voices={data.system} />
     </>
   );
 };

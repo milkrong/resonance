@@ -63,13 +63,13 @@ export function VoiceCard({ voice }: VoiceCardProps) {
   const deleteMutation = useMutation(
     trpc.voices.delete.mutationOptions({
       onSuccess: () => {
-        toast.success("Voice deleted successfully");
+        toast.success("语音删除成功");
         queryClient.invalidateQueries({
           queryKey: trpc.voices.getAll.queryKey(),
         });
       },
       onError: (error) => {
-        toast.error(error.message ?? "Failed to delete voice");
+        toast.error(error.message ?? "删除语音失败");
       },
     }),
   );
@@ -138,7 +138,7 @@ export function VoiceCard({ voice }: VoiceCardProps) {
             <DropdownMenuItem asChild>
               <Link href={`/text-to-speech?voiceId=${voice.id}`}>
                 <Mic className="size-4 text-foreground" />
-                <span className="font-medium">Use this voice</span>
+                <span className="font-medium">使用此语音</span>
               </Link>
             </DropdownMenuItem>
             {voice.variant === "CUSTOM" && (
@@ -147,7 +147,7 @@ export function VoiceCard({ voice }: VoiceCardProps) {
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="size-4 text-destructive" />
-                <span className="font-medium">Delete voice</span>
+                <span className="font-medium">删除语音</span>
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -160,15 +160,14 @@ export function VoiceCard({ voice }: VoiceCardProps) {
           >
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Delete voice</AlertDialogTitle>
+                <AlertDialogTitle>删除语音</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Are you sure you want to delete &quot;{voice.name}&quot;? This
-                  action cannot be undone.
+                  确定要删除 &quot;{voice.name}&quot; 吗？此操作无法撤销。
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={deleteMutation.isPending}>
-                  Cancel
+                  取消
                 </AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
@@ -181,7 +180,7 @@ export function VoiceCard({ voice }: VoiceCardProps) {
                     );
                   }}
                 >
-                  {deleteMutation.isPending ? "Deleting..." : "Delete"}
+                  {deleteMutation.isPending ? "删除中..." : "删除"}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

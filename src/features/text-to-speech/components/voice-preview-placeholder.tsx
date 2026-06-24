@@ -24,16 +24,16 @@ export function VoicePreviewPlaceholder() {
         </div>
 
         <p className="text-lg font-semibold tracking-tight text-foreground">
-          Preview will appear here
+          预览将显示在这里
         </p>
         <p className="max-w-64 text-center text-sm text-muted-foreground">
-          Once you generate, your audio result will appear here. Sit back and relax.
+          生成完成后，你的音频结果会显示在这里。请稍候片刻。
         </p>
       </div>
       <Button variant="outline" size="sm" asChild>
         <Link href="mailto:business@codewithantonio.com">
           <BookOpen />
-          Don&apos;t know how?
+          不知道如何操作？
         </Link>
       </Button>
     </div>

@@ -21,51 +21,51 @@ const PROMPT_SUGGESTIONS: {
   icon: LucideIcon;
 }[] = [
   {
-    label: "Narrate a story",
+    label: "讲一个故事",
     prompt:
-      "In a village tucked between mist-covered mountains, there lived an old clockmaker whose clocks never told the right time — but they always told the truth. One rainy evening, a stranger walked in and asked for a clock that could show him his future.",
+      "在云雾缭绕的群山之间，有一座小村庄，住着一位年迈的钟表匠。他做的钟从不报准时间，却总能道出真相。一个雨夜，一位陌生人推门而入，想要一座能让他看见未来的钟。",
     icon: BookOpen,
   },
   {
-    label: "Tell a silly joke",
+    label: "讲个冷笑话",
     prompt:
-      "Why don't scientists trust atoms? Because they make up everything! And honestly, I once asked an atom if it was positive about that — it said it had lost an electron. I said, are you sure? It replied, I'm positive!",
+      "为什么科学家不相信原子呢？因为原子构成了世间万物，什么都能“编”出来！说真的，我曾问一个原子是不是很积极乐观，它说它刚刚失去了一个电子。我问：你确定吗？它回答：我很“正”确定！",
     icon: Smile,
   },
   {
-    label: "Record an advertisement",
+    label: "录制一段广告",
     prompt:
-      "Introducing BrightBean Coffee — the smoothest roast you'll ever taste. Sourced from high-altitude farms, slow-roasted to perfection, and delivered fresh to your door every single week. Wake up to something extraordinary. Try BrightBean today and get your first bag free.",
+      "向您隆重介绍——亮豆咖啡，这是您尝过的最顺滑的烘焙。精选高海拔庄园的咖啡豆，慢火烘焙，每周新鲜直达您的家门。用一杯不凡，唤醒每个清晨。今天就试试亮豆咖啡，首袋免费赠送。",
     icon: Mic,
   },
   {
-    label: "Speak in different languages",
+    label: "用多种语言朗读",
     prompt:
-      "Hello and welcome! Today we're going on a journey around the world. Bonjour, comment allez-vous? Hola, bienvenidos a todos. Guten Tag, willkommen bei uns. Ciao a tutti, benvenuti. Let's celebrate the beauty of language together.",
+      "大家好，欢迎收听！今天我们将开启一段环游世界的旅程。你好，很高兴见到你。Bonjour, comment allez-vous? Hola, bienvenidos a todos. こんにちは、ようこそ。让我们一起感受语言之美。",
     icon: Languages,
   },
   {
-    label: "Direct a dramatic movie scene",
+    label: "演绎一段电影戏剧",
     prompt:
-      "The rain hammered against the window as she turned to face him. You knew, didn't you? she whispered, her voice barely holding together. He stepped forward, jaw clenched. I did what I had to do. The silence between them was louder than the storm outside.",
+      "雨点重重地敲打着窗户，她转过身面对他。“你早就知道了，对吧？”她低声说，声音几乎要破碎。他向前一步，咬紧牙关。“我只是做了我必须做的事。”两人之间的沉默，比窗外的风暴更加震耳欲聋。",
     icon: Clapperboard,
   },
   {
-    label: "Hear from a video game character",
+    label: "扮演游戏角色",
     prompt:
-      "Listen up, adventurer. The realm of Ashenvale is crumbling, and the Crystal of Eternity has been shattered into seven pieces. You are the only one who can reassemble it. Gather your courage, sharpen your blade, and meet me at the Gates of Dawn. Time is not on our side.",
+      "听好了，冒险者。灰谷之境正在崩塌，永恒水晶已碎裂成七块。唯有你能让它重归完整。鼓起勇气，磨利你的剑刃，到黎明之门来见我。时间，已经不站在我们这一边了。",
     icon: Gamepad2,
   },
   {
-    label: "Introduce your podcast",
+    label: "介绍你的播客",
     prompt:
-      "Hey everyone, welcome back to another episode of The Curious Mind — the podcast where we dig into the stories, science, and strange ideas that shape our world. I'm your host, and today we have an incredible guest who's going to challenge everything you thought you knew.",
+      "大家好，欢迎回到新一期的《好奇心》——在这档播客里，我们一起探寻那些塑造世界的故事、科学与奇思妙想。我是你们的主持人，今天我们请来了一位非凡的嘉宾，他将颠覆你以为自己知道的一切。",
     icon: Podcast,
   },
   {
-    label: "Guide a meditation class",
+    label: "引导一节冥想课",
     prompt:
-      "Close your eyes and take a deep breath in. Hold it gently... and release. Feel the weight of the day slowly melting away. With each breath, you're sinking deeper into calm. There is nowhere else you need to be. Just here. Just now. Breathe in peace, breathe out tension.",
+      "闭上眼睛，深深地吸一口气。轻轻地屏住……然后缓缓呼出。感受一天的疲惫慢慢消融。随着每一次呼吸，你都更深地沉入平静。此刻，你无需去往任何地方。就在这里，就在当下。吸入安宁，呼出紧绷。",
     icon: Brain,
   },
 ];
@@ -77,7 +77,7 @@ export function PromptSuggestions({
 }) {
   return (
     <div className="space-y-2.5">
-      <p className="text-sm text-muted-foreground">Get started with</p>
+      <p className="text-sm text-muted-foreground">快速开始</p>
       <div className="flex flex-wrap gap-2">
         {PROMPT_SUGGESTIONS.map((suggestion) => (
           <Badge

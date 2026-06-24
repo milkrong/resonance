@@ -84,7 +84,7 @@ export const voicesRouter = createTRPCRouter({
         if (!voice) {
           throw new TRPCError({
             code: "NOT_FOUND",
-            message: "Voice not found",
+            message: "未找到声音",
           });
         }
 
