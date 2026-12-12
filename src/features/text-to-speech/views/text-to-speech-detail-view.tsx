@@ -2,6 +2,7 @@
 
 import { useSuspenseQueries } from "@tanstack/react-query";
 
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useTRPC } from "@/trpc/client";
 import { TextInputPanel } from "@/features/text-to-speech/components/text-input-panel";
 import { SettingsPanel } from "@/features/text-to-speech/components/settings-panel";
@@ -12,6 +13,11 @@ import {
 import { TTSVoicesProvider } from "../contexts/tts-voices-context";
 import { VoicePreviewPanel } from "../components/voice-preview-panel";
 import { VoicePreviewMobile } from "../components/voice-preview-mobile";
+
+function VoicePreview(props: React.ComponentProps<typeof VoicePreviewPanel>) {
+  const isMobile = useIsMobile();
+  return isMobile ? <VoicePreviewMobile {...props} /> : <VoicePreviewPanel {...props} />;
+}
 
 export function TextToSpeechDetailView({
   generationId,
@@ -45,8 +51,9 @@ export function TextToSpeechDetailView({
   const defaultValues: TTSFormValues = {
     text: data.text,
     voiceId: resolvedVoiceId,
-    temperature: data.temperature,
-    topP: data.topP,
+    language: data.language === "zh" || data.language === "en" ? data.language : "auto",
+    temperature: Math.max(0.01, data.temperature),
+    topP: Math.max(0.01, data.topP),
     topK: data.topK,
     repetitionPenalty: data.repetitionPenalty,
   };
@@ -61,19 +68,15 @@ export function TextToSpeechDetailView({
 
   return (
     <TTSVoicesProvider value={{ customVoices, systemVoices, allVoices }}>
-      <TextToSpeechForm key={generationId} defaultValues={defaultValues}>
+      <TextToSpeechForm key={generationId} generationId={generationId} defaultValues={defaultValues}>
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
             <TextInputPanel />
-            <VoicePreviewMobile
+            <VoicePreview
               audioUrl={data.audioUrl}
               voice={generationVoice}
               text={data.text}
-            />
-            <VoicePreviewPanel
-              audioUrl={data.audioUrl}
-              voice={generationVoice}
-              text={data.text}
+              model={data.model}
             />
           </div>
           <SettingsPanel />

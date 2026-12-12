@@ -1,18 +1,29 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { VoiceAvatar } from "@/components/voice-avatar/voice-avatar";
 import { useTRPC } from "@/trpc/client";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
+import { zhCN } from "date-fns/locale/zh-CN";
 import { AudioLines, AudioWaveform, Clock } from "lucide-react";
 import Link from "next/link";
 
 export function SettingsPanelHistory() {
   const trpc = useTRPC();
 
-  const { data: generations } = useSuspenseQuery(
-    trpc.generations.getAll.queryOptions(),
-  );
+  const history = useInfiniteQuery(trpc.generations.getAll.infiniteQueryOptions({}, {
+    getNextPageParam: (page) => page.nextCursor,
+  }));
+  if (history.isPending) return <p className="p-4 text-sm">正在加载历史记录…</p>;
+  if (!history.data) {
+    return (
+      <Button variant="outline" className="m-4" onClick={() => history.refetch()}>
+        加载失败，点击重试
+      </Button>
+    );
+  }
+  const generations = history.data.pages.flatMap((page) => page.items);
 
   if (!generations.length) {
     return (
@@ -60,13 +71,14 @@ export function SettingsPanelHistory() {
                 name={generation.voiceName}
                 className="shrink-0"
               />
-              <span>{generation.voiceName}</span>
+              <span className="truncate">{generation.voiceName}</span>
               <span>&middot;</span>
-              <span>
+              <span className="shrink-0">
                 {formatDistanceToNow(
                   new Date(generation.createdAt),
                   {
                     addSuffix: true,
+                    locale: zhCN,
                   },
                 )}
               </span>
@@ -74,6 +86,16 @@ export function SettingsPanelHistory() {
           </div>
         </Link>
       ))}
+      {history.hasNextPage && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => history.fetchNextPage()}
+          disabled={history.isFetchingNextPage}
+        >
+          {history.isFetchingNextPage ? "正在加载…" : history.isFetchNextPageError ? "加载失败，点击重试" : "加载更多"}
+        </Button>
+      )}
     </div>
-  )
-};
+  );
+}

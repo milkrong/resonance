@@ -162,7 +162,7 @@ export function VoiceRecorder({
           录制您的语音
         </p>
         <p className="text-center text-sm text-muted-foreground">
-          点击录制开始采集音频
+          请录制至少 10 秒清晰语音，最大 20 MB
         </p>
       </div>
       <Button

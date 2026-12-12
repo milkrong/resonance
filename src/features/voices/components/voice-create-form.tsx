@@ -69,10 +69,11 @@ import {
   VOICE_CATEGORIES,
   VOICE_CATEGORY_LABELS,
 } from "@/features/voices/data/voice-categories";
+import { AUDIO_TYPES, CONSENT_VERSION, MAX_UPLOAD_BYTES, UPLOAD_HINT, audioFormat, validateUploadSize, validDuration } from "../data/uploads";
 import { VoiceRecorder } from "./voice-recorder";
 
 const voiceCreateFormSchema = z.object({
-  name: z.string().min(1, "请填写声音名称"),
+  name: z.string().trim().min(1, "请填写声音名称").max(80, "名称最多 80 个字符"),
   file: z
     .instanceof(File, { message: "请上传音频文件" })
     .nullable()
@@ -80,7 +81,8 @@ const voiceCreateFormSchema = z.object({
   category: z.string().min(1, "请选择分类"),
   country: z.string().min(1, "请选择国家／地区"),
   language: z.string().min(1, "请选择语言"),
-  description: z.string(),
+  description: z.string().max(500, "描述最多 500 个字符"),
+  consent: z.boolean().refine(Boolean, "请先确认声音授权"),
 });
 
 function FileDropzone({
@@ -97,8 +99,9 @@ function FileDropzone({
   const {
     getRootProps, getInputProps, isDragActive, isDragReject
   } = useDropzone({
-    accept: { "audio/*": [] },
-    maxSize: 20 * 1024 * 1024,
+    accept: AUDIO_TYPES,
+    maxSize: MAX_UPLOAD_BYTES,
+    onDropRejected: () => toast.error(UPLOAD_HINT),
     multiple: false,
     onDrop: (acceptedFiles) => {
       if (acceptedFiles.length > 0) {
@@ -169,7 +172,7 @@ function FileDropzone({
         </p>
 
         <p className="text-center text-sm text-muted-foreground">
-          支持所有音频格式，最大 20MB
+          {UPLOAD_HINT}
         </p>
       </div>
 
@@ -346,21 +349,28 @@ export function VoiceCreateForm({
       language: string;
       description?: string;
     }) => {
-      const params = new URLSearchParams({
-        name,
-        category,
-        language,
-      });
-      if (description) {
-        params.set("description", description);
-      }
-
-      const response = 
-        await fetch(`/api/voices/create?${params.toString()}`, {
-          method: "POST",
-          headers: { "Content-Type": file.type },
-          body: file,
+      if (!validateUploadSize(file.size) || !audioFormat(file.type)) throw new Error(UPLOAD_HINT);
+      const url = URL.createObjectURL(file);
+      try {
+        const duration = await new Promise<number>((resolve, reject) => {
+          const audio = new Audio();
+          audio.preload = "metadata";
+          audio.onloadedmetadata = () => resolve(audio.duration);
+          audio.onerror = () => reject(new Error("无法读取音频，请尝试 WAV 格式"));
+          audio.src = url;
         });
+        if (!validDuration(duration)) throw new Error("请提供至少 10 秒的有效音频");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      const body = new FormData();
+      body.set("name", name);
+      body.set("category", category);
+      body.set("language", language);
+      body.set("consent", CONSENT_VERSION);
+      body.set("file", file);
+      if (description) body.set("description", description);
+      const response = await fetch("/api/voices/create", { method: "POST", body });
 
       if (!response.ok) {
         const body = await response.json();
@@ -379,6 +389,7 @@ export function VoiceCreateForm({
       country: DEFAULT_COUNTRY,
       language: DEFAULT_LANGUAGE,
       description: "",
+      consent: false,
     },
     validators: {
       onSubmit: voiceCreateFormSchema,
@@ -450,14 +461,20 @@ export function VoiceCreateForm({
                   <TabsContent value="upload">
                     <FileDropzone
                       file={field.state.value}
-                      onFileChange={field.handleChange}
+                      onFileChange={file => {
+                        form.setFieldValue("consent", false);
+                        field.handleChange(file);
+                      }}
                       isInvalid={isInvalid}
                     />
                   </TabsContent>
                   <TabsContent value="record">
                     <VoiceRecorder
                       file={field.state.value}
-                      onFileChange={field.handleChange}
+                      onFileChange={file => {
+                        form.setFieldValue("consent", false);
+                        field.handleChange(file);
+                      }}
                       isInvalid={isInvalid}
                     />
                   </TabsContent>
@@ -603,6 +620,23 @@ export function VoiceCreateForm({
           }}
         </form.Field>
 
+        <form.Field name="consent">
+          {(field) => (
+            <Field>
+              <label className="flex items-start gap-2 text-sm leading-5">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-4 shrink-0"
+                  checked={field.state.value}
+                  onChange={event => field.handleChange(event.target.checked)}
+                  onBlur={field.handleBlur}
+                />
+                我确认这是本人的声音，或已获得声音所有者明确授权，允许团队使用此样本克隆声音并生成语音。
+              </label>
+              {!field.state.meta.isValid && <FieldError errors={field.state.meta.errors} />}
+            </Field>
+          )}
+        </form.Field>
         <form.Subscribe
           selector={(s) => ({
             isSubmitting: s.isSubmitting,

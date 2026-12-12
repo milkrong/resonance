@@ -17,7 +17,7 @@ export function HistoryDrawer() {
   return (
     <Drawer>
       <DrawerTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" aria-label="历史记录">
           <History className="size-4" />
         </Button>
       </DrawerTrigger>

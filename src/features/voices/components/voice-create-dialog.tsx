@@ -31,19 +31,18 @@ interface VoiceCreateDialogProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-export function VoiceCreateDialog({
-  children,
-  open,
-  onOpenChange,
-}: VoiceCreateDialogProps) {
+export function VoiceCreateDialog({ children, open, onOpenChange }: VoiceCreateDialogProps) {
   const isMobile = useIsMobile();
 
-  const { checkout } = useCheckout();
+  const { checkout, billing, isPending } = useCheckout();
 
   const handleError = useCallback(
     (message: string) => {
       if (message === "SUBSCRIPTION_REQUIRED") {
-        toast.error("需要订阅", {
+        if (!billing.data?.canManage) return toast.info("请联系组织管理员开通订阅");
+        if (!billing.data.configured || !billing.data.billingEnabled)
+          return toast.info("订阅服务暂不可用");
+        toast.error("创建声音需要有效订阅", {
           action: {
             label: "订阅",
             onClick: () => checkout(),
@@ -53,7 +52,22 @@ export function VoiceCreateDialog({
         toast.error(message);
       }
     },
-    [checkout],
+    [checkout, billing.data],
+  );
+
+  const plan = billing.data;
+  const gate = billing.isPending ? (
+    <p role="status">正在检查订阅…</p>
+  ) : billing.isError || !plan ? (
+    <Button onClick={() => billing.refetch()}>重新检查订阅</Button>
+  ) : plan.hasActiveSubscription ? null : !plan.canManage ? (
+    <p>创建声音需要有效订阅，请联系组织管理员。</p>
+  ) : !plan.configured || !plan.billingEnabled ? (
+    <p>订阅服务暂不可用，仍可试听现有声音。</p>
+  ) : (
+    <Button disabled={isPending} onClick={checkout}>
+      管理团队订阅以创建声音
+    </Button>
   );
 
   if (isMobile) {
@@ -63,39 +77,39 @@ export function VoiceCreateDialog({
         <DrawerContent>
           <DrawerHeader>
             <DrawerTitle>创建自定义语音</DrawerTitle>
-            <DrawerDescription>
-              上传或录制音频样本，将新语音添加到您的语音库。
-            </DrawerDescription>
+            <DrawerDescription>上传或录制音频样本，将新语音添加到您的语音库。</DrawerDescription>
           </DrawerHeader>
-          <VoiceCreateForm
-            scrollable
-            onError={handleError}
-            footer={(submit) => (
-              <DrawerFooter>
-                {submit}
-                <DrawerClose asChild>
-                  <Button variant="outline">取消</Button>
-                </DrawerClose>
-              </DrawerFooter>
-            )}
-          />
+          {gate ? (
+            <DrawerFooter>{gate}</DrawerFooter>
+          ) : (
+            <VoiceCreateForm
+              scrollable
+              onError={handleError}
+              footer={(submit) => (
+                <DrawerFooter>
+                  {submit}
+                  <DrawerClose asChild>
+                    <Button variant="outline">取消</Button>
+                  </DrawerClose>
+                </DrawerFooter>
+              )}
+            />
+          )}
         </DrawerContent>
       </Drawer>
     );
-  };
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
-      <DialogContent>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader className="text-left">
           <DialogTitle>创建自定义语音</DialogTitle>
-          <DialogDescription>
-            上传或录制音频样本，将新语音添加到您的语音库。
-          </DialogDescription>
+          <DialogDescription>上传或录制音频样本，将新语音添加到您的语音库。</DialogDescription>
         </DialogHeader>
-        <VoiceCreateForm onError={handleError} />
+        {gate ?? <VoiceCreateForm onError={handleError} />}
       </DialogContent>
     </Dialog>
   );
-};
+}

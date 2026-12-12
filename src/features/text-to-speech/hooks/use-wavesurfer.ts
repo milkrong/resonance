@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import WaveSurfer from "wavesurfer.js";
-import { useIsMobile } from "@/hooks/use-mobile";
 
 interface UseWaveSurferOptions {
   url?: string;
@@ -15,6 +14,7 @@ interface UseWaveSurferReturn {
   containerRef: React.RefObject<HTMLDivElement | null>;
   isPlaying: boolean;
   isReady: boolean;
+  hasError: boolean;
   currentTime: number;
   duration: number;
   togglePlayPause: () => void;
@@ -27,11 +27,11 @@ export function useWaveSurfer({
   autoplay,
   onReady,
   onError,
-}: UseWaveSurferOptions) {
+}: UseWaveSurferOptions): UseWaveSurferReturn {
   const containerRef = useRef<HTMLDivElement>(null);
   const wavesurferRef = useRef<WaveSurfer | null>(null);
-  const isMobile = useIsMobile();
 
+  const [hasError, setHasError] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -39,11 +39,6 @@ export function useWaveSurfer({
 
   useEffect(() => {
     if (!containerRef.current || !url) return;
-
-    if (wavesurferRef.current) {
-      wavesurferRef.current.destroy();
-      wavesurferRef.current = null;
-    }
 
     let destroyed = false;
 
@@ -64,6 +59,8 @@ export function useWaveSurfer({
     wavesurferRef.current = ws;
 
     ws.on("ready", () => {
+      if (destroyed) return;
+      setHasError(false);
       setIsReady(true);
       setDuration(ws.getDuration());
 
@@ -77,31 +74,29 @@ export function useWaveSurfer({
     ws.on("finish", () => setIsPlaying(false));
     ws.on("timeupdate", (time) => setCurrentTime(time));
 
-    ws.on("error", (error) => {
+    const handleError = (error: Error) => {
       if (destroyed) return;
-      console.error("WaveSurfer error:", error);
-      onError?.(new Error(String(error)));
-    });
-
-    ws.load(url).catch((error) => {
-      if (destroyed) return;
-      console.error("WaveSurfer load error:", error);
-      onError?.(new Error(String(error)));
-    });
+      setHasError(true);
+      setIsReady(false);
+      onError?.(error);
+    };
+    ws.on("error", handleError);
+    ws.load(url).catch(handleError);
 
     return () => {
       destroyed = true;
+      wavesurferRef.current = null;
       ws.destroy();
     };
-  }, [url, autoplay, onReady, onError, isMobile]);
+  }, [url, autoplay, onReady, onError]);
 
   const togglePlayPause = useCallback(() => {
-    wavesurferRef.current?.playPause();
+    wavesurferRef.current?.playPause().catch(() => setHasError(true));
   }, []);
 
   const seekForward = useCallback((seconds = 5) => {
     const ws = wavesurferRef.current;
-    if (!ws) return;
+    if (!ws?.getDuration()) return;
 
     const newTime = Math.min(ws.getCurrentTime() + seconds, ws.getDuration());
     ws.seekTo(newTime / ws.getDuration());
@@ -109,7 +104,7 @@ export function useWaveSurfer({
 
   const seekBackward = useCallback((seconds = 5) => {
     const ws = wavesurferRef.current;
-    if (!ws) return;
+    if (!ws?.getDuration()) return;
 
     const newTime = Math.max(ws.getCurrentTime() - seconds, 0);
     ws.seekTo(newTime / ws.getDuration());
@@ -118,6 +113,7 @@ export function useWaveSurfer({
   return {
     containerRef,
     isPlaying,
+    hasError,
     isReady,
     currentTime,
     duration,

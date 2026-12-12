@@ -22,13 +22,13 @@ export function DashboardHeader() {
 
       <div className="lg:flex items-center gap-3 hidden">
         <Button variant="outline" size="sm" asChild>
-          <Link href="mailto:business@codewithantonio.com">
+          <Link href="/help#feedback">
             <ThumbsUp />
             <span className="hidden lg:block">反馈</span>
           </Link>
         </Button>
         <Button variant="outline" size="sm" asChild>
-          <Link href="mailto:business@codewithantonio.com">
+          <Link href="/help">
             <Headphones />
             <span className="hidden lg:block">需要帮助？</span>
           </Link>

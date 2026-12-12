@@ -7,16 +7,16 @@ export const metadata: Metadata = { title: "文字转语音" };
 export default async function TextToSpeechPage({
   searchParams,
 }: {
-  searchParams: Promise<{ text?: string; voiceId?: string }>;
+  searchParams: Promise<{ voiceId?: string }>;
 }) {
-  const { text, voiceId } = await searchParams;
+  const { voiceId } = await searchParams;
 
   prefetch(trpc.voices.getAll.queryOptions());
-  prefetch(trpc.generations.getAll.queryOptions());
+  prefetch(trpc.generations.getAll.infiniteQueryOptions({}));
 
   return (
     <HydrateClient>
-      <TextToSpeechView initialValues={{ text, voiceId }} />
+      <TextToSpeechView initialValues={{ voiceId }} />
     </HydrateClient>
   );
 };

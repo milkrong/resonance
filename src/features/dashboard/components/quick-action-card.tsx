@@ -1,4 +1,6 @@
-import Link from "next/link";
+"use client";
+
+import { useSpeechDraft } from "@/features/text-to-speech/hooks/use-speech-draft";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,8 +13,9 @@ export function QuickActionCard({
   title,
   description,
   gradient,
-  href,
+  prompt,
 }: QuickActionCardProps) {
+  const openSpeech = useSpeechDraft();
   return (
     <div className="flex gap-4 rounded-xl border bg-card p-3">
       {/* Visual placeholder with gradient */}
@@ -37,18 +40,16 @@ export function QuickActionCard({
             {description}
           </p>
         </div>
-        <Button 
-          variant="outline" 
-          size="xs" 
-          className="w-fit" 
-          asChild
+        <Button
+          variant="outline"
+          size="xs"
+          className="w-fit"
+          onClick={() => openSpeech(prompt)}
         >
-          <Link href={href}>
-            立即体验
-            <ArrowRight className="size-3" />
-          </Link>
+          立即体验
+          <ArrowRight className="size-3" />
         </Button>
       </div>
     </div>
-  )
-};
+  );
+}

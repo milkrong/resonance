@@ -1,7 +1,7 @@
+import { permittedVoice } from "@/lib/voice-access";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { prisma } from "@/lib/db";
-import { deleteAudio } from "@/lib/r2";
 import { createTRPCRouter, orgProcedure } from "../init";
 
 export const voicesRouter = createTRPCRouter({
@@ -37,6 +37,7 @@ export const voicesRouter = createTRPCRouter({
           where: {
             variant: "CUSTOM",
             orgId: ctx.orgId,
+            AND: permittedVoice(),
             ...searchFilter,
           },
           orderBy: { createdAt: "desc" },
@@ -52,6 +53,7 @@ export const voicesRouter = createTRPCRouter({
         prisma.voice.findMany({
           where: {
             variant: "SYSTEM",
+            AND: permittedVoice(),
             ...searchFilter,
           },
           orderBy: { name: "asc" },
@@ -88,12 +90,12 @@ export const voicesRouter = createTRPCRouter({
           });
         }
 
-        await prisma.voice.delete({ where: { id: voice.id } });
-
-        if (voice.r2ObjectKey) {
-          // In production, consider background jobs, retires, cron jobs etc.
-          await deleteAudio(voice.r2ObjectKey).catch(() => {});
-        }
+        await prisma.$transaction(async tx => {
+          await tx.voice.delete({ where: { id: voice.id, orgId: ctx.orgId, variant: "CUSTOM" } });
+          if (voice.r2ObjectKey) {
+            await tx.audioCleanup.create({ data: { key: voice.r2ObjectKey, availableAt: new Date() } });
+          }
+        });
 
         return { success: true };
       }),

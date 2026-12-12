@@ -12,7 +12,7 @@ export function QuickActionsPanel() {
             title={action.title}
             description={action.description}
             gradient={action.gradient}
-            href={action.href}
+            prompt={action.prompt}
           />
         ))}
       </div>

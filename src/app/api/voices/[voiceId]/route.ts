@@ -1,3 +1,4 @@
+import { permittedVoice } from "@/lib/voice-access";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/db";
 import { getSignedAudioUrl } from "@/lib/r2";
@@ -15,7 +16,7 @@ export async function GET(
   const { voiceId } = await params;
 
   const voice = await prisma.voice.findUnique({
-    where: { id: voiceId },
+    where: { id: voiceId, AND: permittedVoice() },
     select: {
       variant: true,
       orgId: true,
@@ -48,10 +49,7 @@ export async function GET(
   return new Response(audioResponse.body, {
     headers: {
       "Content-Type": contentType,
-      "Cache-Control":
-        voice.variant === "SYSTEM"
-          ? "public, max-age=86400"
-          : "private, max-age=3600",
+      "Cache-Control": "private, no-store",
     },
   });
 };

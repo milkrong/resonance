@@ -33,8 +33,17 @@ function flagEmoji(code: string): string {
 
 /** Extract the region (country) subtag from a BCP-47 tag, if any. */
 export function regionOf(tag: string): string | null {
-  const region = tag.split("-").find((part) => /^[A-Z]{2}$/.test(part));
-  return region ?? null;
+  try {
+    return new Intl.Locale(tag).region ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseLanguage(tag: string) {
+  const code = regionOf(tag);
+  if (!code) return { flag: "", region: languageLabel(tag) };
+  return { flag: /^[A-Z]{2}$/.test(code) ? flagEmoji(code) : "", region: regionNames.of(code) ?? code };
 }
 
 function languageLabel(tag: string): string {
@@ -50,7 +59,7 @@ const localesByCountry = new Map<string, LanguageOption[]>();
 for (const locale of locales.all) {
   if (!locale.tag) continue;
   const region = regionOf(locale.tag);
-  if (!region) continue;
+  if (!region || !/^[A-Z]{2}$/.test(region)) continue;
   const list = localesByCountry.get(region) ?? [];
   if (!list.some((l) => l.value === locale.tag)) {
     list.push({ value: locale.tag, label: languageLabel(locale.tag) });

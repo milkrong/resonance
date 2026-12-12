@@ -9,6 +9,7 @@ export function useAudioRecorder() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const activeRequest = useRef<symbol | null>(null);
   const recorderRef = useRef<RecordRTCType | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -28,6 +29,7 @@ export function useAudioRecorder() {
   }, []);
 
   const cleanup = useCallback(() => {
+    activeRequest.current = null;
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -42,6 +44,8 @@ export function useAudioRecorder() {
     }
     destroyWaveSurfer();
   }, [destroyWaveSurfer]);
+
+  useEffect(() => cleanup, [cleanup]);
 
   useEffect(() => {
     if (!isRecording || !containerRef.current || !streamRef.current) return;
@@ -76,6 +80,9 @@ export function useAudioRecorder() {
   }, [isRecording, destroyWaveSurfer]);
 
   const startRecording = useCallback(async () => {
+    if (activeRequest.current) return;
+    const token = Symbol();
+    activeRequest.current = token;
     try {
       setError(null);
       setAudioBlob(null);
@@ -84,12 +91,17 @@ export function useAudioRecorder() {
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: true
       });
+      if (activeRequest.current !== token) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = stream;
 
       const { default: RecordRTC, StereoAudioRecorder } = await import(
         "recordrtc"
       );
 
+      if (activeRequest.current !== token) return;
       const recorder = new RecordRTC(stream, {
         recorderType: StereoAudioRecorder,
         mimeType: "audio/wav",
@@ -106,14 +118,15 @@ export function useAudioRecorder() {
         setElapsedTime((Date.now() - startTime) / 1000);
       }, 100);
     } catch (err) {
+      if (activeRequest.current !== token) return;
       cleanup();
 
       if (err instanceof DOMException && err.name === "NotAllowedError") {
         setError(
-          "Microphone access denied. Please allow microphone access in your browser settings.",
+          "请在浏览器设置中允许访问麦克风。",
         );
       } else {
-        setError("Failed to access microphone. Please check your device.");
+        setError("无法使用麦克风，请检查设备。");
       }
     }
   }, [cleanup]);
@@ -124,6 +137,7 @@ export function useAudioRecorder() {
       if (!recorder) return;
 
       recorder.stopRecording(() => {
+        if (recorder !== recorderRef.current) return;
         const blob = recorder.getBlob();
         setAudioBlob(blob);
         setIsRecording(false);
