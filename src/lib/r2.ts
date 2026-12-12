@@ -34,6 +34,7 @@ export async function uploadAudio({
       Body: buffer,
       ContentType: contentType,
     }),
+    { abortSignal: AbortSignal.timeout(60_000) },
   );
 };
 
@@ -43,6 +44,7 @@ export async function deleteAudio(key: string): Promise<void> {
       Bucket: env.R2_BUCKET_NAME,
       Key: key,
     }),
+    { abortSignal: AbortSignal.timeout(60_000) },
   );
 };
 

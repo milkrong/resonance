@@ -1,90 +1,92 @@
 "use client";
 
-import { z } from "zod";
-import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { formOptions } from "@tanstack/react-form";
-import { useMutation } from "@tanstack/react-query";
 
-import { useTRPC } from "@/trpc/client";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAppForm } from "@/hooks/use-app-form";
-import { useCheckout } from "@/features/billing/hooks/use-checkout";
+import type { SpeechInput } from "../data/constants";
+import { BEFORE_BILLING_REDIRECT } from "@/features/billing/hooks/use-billing-return";
+import { editorDraft, readPending, speechDraft } from "../data/session";
+import { useSpeechScope } from "../hooks/use-speech-draft";
+import { useSpeechJob } from "../hooks/use-speech-job";
 
-const ttsFormSchema = z.object({
-  text: z.string().min(1, "请输入一些文本"),
-  voiceId: z.string().min(1, "请选择一个声音"),
-  temperature: z.number(),
-  topP: z.number(),
-  topK: z.number(),
-  repetitionPenalty: z.number(),
-});
-
-export type TTSFormValues = z.infer<typeof ttsFormSchema>;
+export type TTSFormValues = Omit<SpeechInput, "requestId">;
 
 export const defaultTTSValues: TTSFormValues = {
   text: "",
   voiceId: "",
+  language: "auto",
   temperature: 0.8,
   topP: 0.95,
   topK: 1000,
   repetitionPenalty: 1.2,
 };
 
-export const ttsFormOptions = formOptions({
-  defaultValues: defaultTTSValues,
-});
+export const ttsFormOptions = formOptions({ defaultValues: defaultTTSValues });
 
-export function TextToSpeechForm({
-  children,
-  defaultValues,
-}: {
+const JobContext = createContext<ReturnType<typeof useSpeechJob> | null>(null);
+
+export function useCurrentJob() {
+  const job = useContext(JobContext);
+  if (!job) throw new Error("Missing speech form");
+  return job;
+}
+
+interface FormProps {
   children: React.ReactNode;
-  defaultValues?: TTSFormValues;
-}) {
-  const trpc = useTRPC();
-  const router = useRouter();
-  const createMutation = useMutation(
-    trpc.generations.create.mutationOptions({}),
+  defaultValues: TTSFormValues;
+  generationId?: string;
+}
+
+const subscribe = () => () => {};
+
+export function TextToSpeechForm(props: FormProps) {
+  const scope = useSpeechScope();
+  // Read tab-local drafts on the client before initializing the editable form.
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
   );
+  if (!scope || !hydrated) return <Skeleton className="m-4 flex-1" />;
+  return <SpeechEditor key={scope} scope={scope} {...props} />;
+}
 
-  const { checkout } = useCheckout();
+function SpeechEditor({ children, defaultValues, scope, generationId }: FormProps & { scope: string }) {
+  const jobScope = generationId ? `${scope}:${generationId}` : scope;
+  const [restored] = useState(() => readPending(jobScope));
+  const [initial] = useState(() => {
+    if (restored) return restored.input;
+    if (generationId) return defaultValues;
+    const text = speechDraft.read(scope);
+    if (text !== null) return { ...defaultValues, text };
+    return editorDraft.read(scope) ?? defaultValues;
+  });
+  useEffect(() => {
+    if (!generationId && !restored) {
+      speechDraft.clear(scope);
+      editorDraft.clear(scope);
+    }
+  }, [generationId, restored, scope]);
 
+  const job = useSpeechJob(jobScope, restored);
   const form = useAppForm({
     ...ttsFormOptions,
-    defaultValues: defaultValues ?? defaultTTSValues,
-    validators: {
-      onSubmit: ttsFormSchema,
-    },
-    onSubmit: async ({ value }) => {
-      try {
-        const data = await createMutation.mutateAsync({
-          text: value.text.trim(),
-          voiceId: value.voiceId,
-          temperature: value.temperature,
-          topP: value.topP,
-          topK: value.topK,
-          repetitionPenalty: value.repetitionPenalty,
-        });
-
-        toast.success("音频生成成功！");
-        router.push(`/text-to-speech/${data.id}`);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "音频生成失败";
-
-        if (message === "SUBSCRIPTION_REQUIRED") {
-          toast.error("需要订阅", {
-            action: {
-              label: "订阅",
-              onClick: () => checkout(),
-            },
-          });
-        } else {
-          toast.error(message);
-        }
-      }
-    },
+    defaultValues: initial,
+    onSubmit: ({ value }) => job.submit(value),
   });
-
-  return <form.AppForm>{children}</form.AppForm>;
-};
+  useEffect(() => {
+    function saveEditor(event: Event) {
+      const values = form.state.values;
+      if (!job.active && values.text.trim() && !editorDraft.save(scope, values)) event.preventDefault();
+    }
+    window.addEventListener(BEFORE_BILLING_REDIRECT, saveEditor);
+    return () => window.removeEventListener(BEFORE_BILLING_REDIRECT, saveEditor);
+  }, [form, scope, job.active]);
+  return (
+    <JobContext.Provider value={job}>
+      <form.AppForm>{children}</form.AppForm>
+    </JobContext.Provider>
+  );
+}

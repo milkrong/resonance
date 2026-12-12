@@ -1,11 +1,11 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
 const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
 
 const isOrgSelectionRoute = createRouteMatcher(["/org-selection(.*)"]);
 
-export default clerkMiddleware(async (auth, req) => {
+const protectedRoute = clerkMiddleware(async (auth, req) => {
   const { userId, orgId } = await auth();
 
   // Allow public routes
@@ -31,6 +31,13 @@ export default clerkMiddleware(async (auth, req) => {
 
   return NextResponse.next();
 });
+
+export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  if (request.method === "POST" && request.nextUrl.pathname === "/api/webhooks/stripe") {
+    return NextResponse.next();
+  }
+  return protectedRoute(request, event);
+}
 
 export const config = {
   matcher: [

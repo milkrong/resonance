@@ -45,6 +45,9 @@ model Voice {
   variant     VoiceVariant
   r2ObjectKey String?
 
+  permissionExpiresAt DateTime?
+  permissionDigest    String?
+
   generations Generation[]
 
   createdAt DateTime @default(now())
@@ -64,6 +67,9 @@ model Generation {
 
   text              String
   voiceName         String
+  language          String?
+  model             String?
+  job               GenerationJob?
   r2ObjectKey       String?
   temperature       Float
   topP              Float
@@ -75,4 +81,141 @@ model Generation {
 
   @@index([orgId])
   @@index([voiceId])
+  @@index([orgId, createdAt, id])
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+enum UsageState {
+  RESERVED
+  CONSUMED
+  RELEASED
+}
+
+model BillingAccount {
+  orgId            String         @id
+  stripeCustomerId String         @unique
+  checkoutId       String?
+  suspended        Boolean        @default(false)
+  lastReconciledAt DateTime       @default(now())
+  subscriptions    Subscription[]
+
+  @@index([lastReconciledAt])
+}
+
+model Subscription {
+  id                String         @id
+  orgId             String
+  account           BillingAccount @relation(fields: [orgId], references: [orgId])
+  priceId           String
+  status            String
+  periodStart       DateTime
+  periodEnd         DateTime
+  cancelAtPeriodEnd Boolean
+  periods           UsagePeriod[]
+  updatedAt         DateTime       @updatedAt
+
+  @@index([orgId, periodEnd])
+}
+
+model UsagePeriod {
+  id             String        @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription  @relation(fields: [subscriptionId], references: [id])
+  invoiceId      String        @unique
+  start          DateTime
+  end            DateTime
+  quota          Int
+  reserved       Int           @default(0)
+  used           Int           @default(0)
+  revoked        Boolean       @default(false)
+  records        UsageRecord[]
+
+  @@unique([subscriptionId, start])
+}
+
+model UsageRecord {
+  id        String        @id @default(cuid())
+  orgId     String
+  periodId  String
+  period    UsagePeriod   @relation(fields: [periodId], references: [id])
+  jobId     String        @unique
+  job       GenerationJob @relation(fields: [jobId], references: [id])
+  chars     Int
+  state     UsageState    @default(RESERVED)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([orgId, createdAt, id])
+  @@index([periodId])
+}
+
+model GenerationJob {
+  id                String       @id @default(cuid())
+  orgId             String
+  userId            String
+  requestId         String
+  inputHash         String
+  voiceId           String
+  voiceName         String
+  text              String
+  language          String
+  temperature       Float
+  topP              Float
+  topK              Int
+  repetitionPenalty Float
+  status            JobStatus    @default(PENDING)
+  error             String?
+  generationId      String?      @unique
+  generation        Generation?  @relation(fields: [generationId], references: [id], onDelete: SetNull)
+  usage             UsageRecord?
+  attempts          Int          @default(0)
+  availableAt       DateTime     @default(now())
+  leaseUntil        DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@unique([orgId, requestId])
+  @@index([status, availableAt])
+  @@index([status, leaseUntil])
+  @@index([orgId, createdAt])
+}
+
+model WebhookEvent {
+  id          String    @id
+  type        String
+  objectId    String
+  invoiceId   String?
+  attempts    Int       @default(0)
+  availableAt DateTime  @default(now())
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+  error       String?
+
+  @@index([processedAt, availableAt])
+  @@index([invoiceId])
+}
+
+model VoiceConsent {
+  voiceId   String   @id
+  orgId     String
+  userId    String
+  version   String
+  createdAt DateTime @default(now())
+
+  @@index([orgId, createdAt])
+}
+
+model AudioCleanup {
+  key         String   @id
+  availableAt DateTime
+  attempts    Int      @default(0)
+
+  @@index([availableAt])
 }

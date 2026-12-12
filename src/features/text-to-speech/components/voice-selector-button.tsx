@@ -27,7 +27,8 @@ export function VoiceSelectorButton() {
       <Button
         variant="outline"
         size="sm"
-        className="flex-1 justify-start gap-2 px-2"
+        aria-label={`声音设置，${buttonLabel}`}
+        className="min-w-0 flex-1 justify-start gap-2 px-2"
       >
         {currentVoice && (
           <VoiceAvatar

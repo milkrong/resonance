@@ -21,7 +21,7 @@ import { useTypedAppFormContext } from "@/hooks/use-app-form";
 import { VoiceAvatar } from "@/components/voice-avatar/voice-avatar";
 
 import { useTTSVoices } from "../contexts/tts-voices-context";
-import { ttsFormOptions } from "./text-to-speech-form";
+import { ttsFormOptions, useCurrentJob } from "./text-to-speech-form";
 
 export function VoiceSelector() {
   const { 
@@ -32,7 +32,7 @@ export function VoiceSelector() {
 
   const form = useTypedAppFormContext(ttsFormOptions);
   const voiceId = useStore(form.store, (s) => s.values.voiceId);
-  const isSubmitting = useStore(form.store, (s) => s.isSubmitting);
+  const { active } = useCurrentJob();
 
   const selectedVoice = voices.find((v) => v.id === voiceId);
   const hasMissingSelectedVoice = Boolean(voiceId) && !selectedVoice;
@@ -52,7 +52,7 @@ export function VoiceSelector() {
       <Select
         value={voiceId}
         onValueChange={(v) => form.setFieldValue("voiceId", v)}
-        disabled={isSubmitting}
+        disabled={active}
       >
         <SelectTrigger className="w-full h-auto gap-1 rounded-lg bg-white px-2 py-1">
           <SelectValue>

@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import { Pause, Play, Download, Redo, Undo } from "lucide-react";
-import { format } from "date-fns";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +8,7 @@ import { VoiceAvatar } from "@/components/voice-avatar/voice-avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
+import { audioFilename } from "../data/session";
 import { useWaveSurfer } from "../hooks/use-wavesurfer";
 
 type VoicePreviewPanelVoice = {
@@ -18,19 +17,21 @@ type VoicePreviewPanelVoice = {
 };
 
 function formatTime(seconds: number): string {
-  return format(new Date(seconds * 1000), "mm:ss");
+  const minutes = Math.floor(seconds / 60);
+  return `${String(minutes).padStart(2, "0")}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 };
 
 export function VoicePreviewPanel({
   audioUrl,
   voice,
   text,
+  model,
 }: {
   audioUrl: string;
   voice: VoicePreviewPanelVoice | null;
   text: string;
+  model: string | null;
 }) {
-  const [isDownloading, setIsDownloading] = useState(false);
   const selectedVoiceName = voice?.name ?? null;
   const selectedVoiceSeed = voice?.id ?? null;
 
@@ -38,6 +39,7 @@ export function VoicePreviewPanel({
     containerRef,
     isPlaying,
     isReady,
+    hasError,
     currentTime,
     duration,
     togglePlayPause,
@@ -48,29 +50,8 @@ export function VoicePreviewPanel({
     autoplay: true,
   });
 
-  const handleDownload = () => {
-    setIsDownloading(true);
-
-    const safeName =
-      text
-        .slice(0, 50)
-        .trim()
-        .replace(/[^a-zA-Z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .toLowerCase() || "speech";
-
-    const link = document.createElement("a");
-    link.href = audioUrl;
-    link.download = `${safeName}.wav`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    setTimeout(() => setIsDownloading(false), 1000);
-  };
-
   return (
-    <div className="h-full gap-8 flex-col border-t hidden flex-1 lg:flex">
+    <div className="flex min-h-64 flex-1 flex-col gap-4 border-t">
       {/* Header */}
       <div className="p-6 pb-0">
         <h3 className="font-semibold text-foreground">声音预览</h3>
@@ -84,8 +65,7 @@ export function VoicePreviewPanel({
               variant="outline"
               className="gap-2 bg-background/90 px-3 py-1.5 text-sm text-muted-foreground shadow-sm"
             >
-              <Spinner className="size-4" />
-              <span>正在加载音频…</span>
+              {hasError ? "音频加载失败，请刷新后重试" : <><Spinner /> 正在加载音频…</>}
             </Badge>
           </div>
         )}
@@ -109,7 +89,7 @@ export function VoicePreviewPanel({
 
       {/* Footer */}
       <div className="flex flex-col items-center p-6">
-        <div className="grid w-full grid-cols-3">
+        <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2">
           {/* Metadata */}
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="truncate text-sm font-medium text-foreground">
@@ -123,6 +103,7 @@ export function VoicePreviewPanel({
                   className="shrink-0"
                 />
                 <span className="truncate">{selectedVoiceName}</span>
+                {model && <span>· {model}</span>}
               </div>
             )}
           </div>
@@ -133,6 +114,7 @@ export function VoicePreviewPanel({
               variant="ghost"
               size="icon-lg"
               className="flex-col"
+              aria-label="后退 10 秒"
               onClick={() => seekBackward(10)}
               disabled={!isReady}
             >
@@ -144,6 +126,8 @@ export function VoicePreviewPanel({
               variant="default"
               size="icon-lg"
               className="rounded-full"
+              aria-label={isPlaying ? "暂停" : "播放"}
+              disabled={!isReady}
               onClick={togglePlayPause}
             >
               {isPlaying ? (
@@ -157,6 +141,7 @@ export function VoicePreviewPanel({
               variant="ghost"
               size="icon-lg"
               className="flex-col"
+              aria-label="前进 10 秒"
               onClick={() => seekForward(10)}
               disabled={!isReady}
             >
@@ -167,14 +152,11 @@ export function VoicePreviewPanel({
 
           {/* Download */}
           <div className="flex justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDownload}
-              disabled={isDownloading}
-            >
-              <Download className="size-4" />
-              下载
+            <Button variant="outline" size="sm" asChild>
+              <a href={audioUrl} download={audioFilename(text)}>
+                <Download className="size-4" />
+                下载
+              </a>
             </Button>
           </div>
 

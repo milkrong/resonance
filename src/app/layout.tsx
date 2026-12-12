@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: {
     default: "Resonance 声涌",
-    template: "%s | Resonance 声涌"
+    template: "%s | Resonance 声涌",
   },
   description: "AI 驱动的文字转语音与声音克隆平台",
 };
@@ -32,18 +32,14 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider localization={zhCN}>
-      <TRPCReactProvider>
-        <html lang="zh-CN">
-          <body
-            className={`${inter.variable} ${geistMono.variable} antialiased`}
-          >
-            <NuqsAdapter>
-              {children}
-            </NuqsAdapter>
-            <Toaster />
-          </body>
-        </html>
-      </TRPCReactProvider>
+      <html lang="zh-CN">
+        <body className={`${inter.variable} ${geistMono.variable} antialiased`}>
+          <TRPCReactProvider>
+            <NuqsAdapter>{children}</NuqsAdapter>
+          </TRPCReactProvider>
+          <Toaster />
+        </body>
+      </html>
     </ClerkProvider>
   );
 }

@@ -1,163 +1,83 @@
+import { randomUUID } from "node:crypto";
 import { auth } from "@clerk/nextjs/server";
-import { parseBuffer } from "music-metadata";
 import { z } from "zod";
 import { hasActiveSubscription } from "@/lib/billing-store";
 import { prisma } from "@/lib/db";
 import { uploadAudio } from "@/lib/r2";
+import { validateVoiceFile } from "@/lib/voice-file";
+import { CONSENT_VERSION, MAX_UPLOAD_BYTES, validateUploadSize } from "@/features/voices/data/uploads";
 import { VOICE_CATEGORIES } from "@/features/voices/data/voice-categories";
-import type { VoiceCategory } from "@/generated/prisma/client";
 
 const createVoiceSchema = z.object({
-  name: z.string().min(1, "Voice name is required"),
-  category: z.enum(VOICE_CATEGORIES as [VoiceCategory, ...VoiceCategory[]]),
-  language: z.string().min(1, "Language is required"),
-  description: z.string().nullish(),
+  name: z.string().trim().min(1).max(80),
+  category: z.enum(VOICE_CATEGORIES),
+  language: z
+    .string()
+    .max(64)
+    .refine((tag) => {
+      try {
+        return Boolean(new Intl.Locale(tag).language);
+      } catch {
+        return false;
+      }
+    }),
+  description: z.string().trim().max(500).optional(),
+  consent: z.literal(CONSENT_VERSION),
 });
 
-const MAX_UPLOAD_SIZE_BYTES = 20 * 1024 * 1024; // 20 MB
-const MIN_AUDIO_DURATION_SECONDS = 10;
+function failure(error: string, status: number) {
+  return Response.json({ error }, { status });
+}
 
 export async function POST(request: Request) {
   const { userId, orgId } = await auth();
+  if (!userId || !orgId) return failure("未授权", 401);
+  if (!(await hasActiveSubscription(orgId))) return failure("SUBSCRIPTION_REQUIRED", 403);
 
-  if (!userId || !orgId) {
-    return Response.json({ error: "未授权" }, { status: 401 });
-  }
-
-  // Check for active subscription before voice creation
-  if (!(await hasActiveSubscription(orgId))) {
-    return Response.json({ error: "SUBSCRIPTION_REQUIRED" }, { status: 403 });
-  }
-
-  const url = new URL(request.url);
-
-  const validation = createVoiceSchema.safeParse({
-    name: url.searchParams.get("name"),
-    category: url.searchParams.get("category"),
-    language: url.searchParams.get("language"),
-    description: url.searchParams.get("description"),
-  });
-
-  if (!validation.success) {
-    return Response.json(
-      {
-        error: "输入有误",
-        issues: validation.error.issues,
+  // Bound the entire multipart body, including chunked transfers and form fields.
+  const limit = MAX_UPLOAD_BYTES + 64 * 1024;
+  const tooLarge = () => failure("音频文件超过 20 MB 大小限制", 413);
+  if (!request.body) return failure("请上传音频文件", 400);
+  if (Number(request.headers.get("content-length")) > limit) return tooLarge();
+  let total = 0;
+  const bounded = request.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        total += chunk.length;
+        if (total > limit) controller.error(new Error("Payload too large"));
+        else controller.enqueue(chunk);
       },
-      { status: 400 },
-    );
-  }
-
-  const { name, category, language, description } = validation.data;
-
-  const fileBuffer = await request.arrayBuffer();
-
-  if (!fileBuffer.byteLength) {
-    return Response.json(
-      { error: "请上传音频文件" },
-      { status: 400 },
-    );
-  }
-
-  if (fileBuffer.byteLength > MAX_UPLOAD_SIZE_BYTES) {
-    return Response.json(
-      { error: "音频文件超过 20 MB 大小限制" },
-      { status: 413 },
-    );
-  }
-
-  const contentType = request.headers.get("content-type");
-
-  if (!contentType) {
-    return Response.json(
-      { error: "缺少 Content-Type 请求头" },
-      { status: 400 },
-    );
-  }
-
-  const normalizedContentType =
-    contentType.split(";")[0]?.trim() || "audio/wav";
-
-  // Validate audio format and duration
-  let duration: number;
-  try {
-    const metadata = await parseBuffer(
-      new Uint8Array(fileBuffer),
-      { mimeType: normalizedContentType },
-      { duration: true },
-    );
-    duration = metadata.format.duration ?? 0;
-  } catch {
-    return Response.json(
-      { error: "文件不是有效的音频文件" },
-      { status: 422 },
-    );
-  }
-
-  if (duration < MIN_AUDIO_DURATION_SECONDS) {
-    return Response.json(
-      {
-        error: `音频太短（${duration.toFixed(1)} 秒）。最短时长为 ${MIN_AUDIO_DURATION_SECONDS} 秒。`,
-      },
-      { status: 422 },
-    );
-  }
-
-  let createdVoiceId: string | null = null;
-
-  try {
-    const voice = await prisma.voice.create({
-      data: {
-        name,
-        variant: "CUSTOM",
-        orgId,
-        description,
-        category,
-        language,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    createdVoiceId = voice.id;
-    const r2ObjectKey = `voices/orgs/${orgId}/${voice.id}`;
-
-    await uploadAudio({
-      buffer: Buffer.from(fileBuffer),
-      key: r2ObjectKey,
-      contentType: normalizedContentType,
-    });
-
-    await prisma.voice.update({
-      where: {
-        id: voice.id,
-      },
-      data: {
-        r2ObjectKey,
-      },
-    });
-  } catch {
-    if (createdVoiceId) {
-      await prisma.voice
-        .delete({
-          where: {
-            id: createdVoiceId,
-          },
-        })
-        .catch(() => {});
-    }
-
-    return Response.json(
-      { error: "创建声音失败，请重试。" },
-      { status: 500 },
-    );
-  }
-
-  // Creem has no usage metering API; voice creation is recorded as a Voice row.
-
-  return Response.json(
-    { name, message: "声音创建成功" },
-    { status: 201 },
+    }),
   );
-};
+  const form = await new Response(bounded, { headers: request.headers }).formData().catch(() => null);
+  if (total > limit) return tooLarge();
+  if (!form) return failure("无法读取音频表单", 400);
+  const validation = createVoiceSchema.safeParse(Object.fromEntries(form));
+  if (!validation.success) return failure("请检查声音信息并确认声音克隆授权", 400);
+  const { consent, ...data } = validation.data;
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return failure("请上传音频文件", 400);
+  if (!validateUploadSize(file.size)) return tooLarge();
+  const buffer = Buffer.from(await file.arrayBuffer());
+  let contentType;
+  try {
+    contentType = await validateVoiceFile(buffer, file.type);
+  } catch (error) {
+    return failure(error instanceof Error ? error.message : "无效音频", 422);
+  }
+
+  const id = randomUUID();
+  const key = `voices/orgs/${orgId}/${id}`;
+  try {
+    await prisma.audioCleanup.create({ data: { key, availableAt: new Date(Date.now() + 3600_000) } });
+    await uploadAudio({ key, buffer, contentType });
+    await prisma.$transaction([
+      prisma.voice.create({ data: { id, orgId, ...data, variant: "CUSTOM", r2ObjectKey: key } }),
+      prisma.voiceConsent.create({ data: { voiceId: id, orgId, userId, version: consent } }),
+      prisma.audioCleanup.delete({ where: { key } }),
+    ]);
+  } catch {
+    return failure("创建声音失败，请重试", 500);
+  }
+  return Response.json({ name: data.name, message: "声音创建成功" }, { status: 201 });
+}

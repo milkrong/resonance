@@ -1,77 +1,98 @@
-import { TRPCError } from "@trpc/server";
-import { createCheckout, createBillingPortal } from "@/lib/creem";
-import { getOrgBilling, isBillingActive } from "@/lib/billing-store";
+import { z } from "zod";
+import { currentPeriod } from "@/lib/billing-store";
 import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
-import { createTRPCRouter, orgProcedure } from "../init";
+import { billingConfigured, env } from "@/lib/env";
+import { monthlyPrice, startCheckout, startPortal } from "@/lib/stripe";
+import { adminProcedure, createTRPCRouter, orgProcedure } from "../init";
 
-// Pay-as-you-go price used to estimate the current month's spend from recorded
-// generations (Creem has no usage metering API like Polar did).
-const PRICE_PER_1K_CHARS_CENTS = 30;
+let cachedPrice: { expires: number; value: ReturnType<typeof monthlyPrice> } | undefined;
+function displayPrice() {
+  if (!cachedPrice || cachedPrice.expires < Date.now()) {
+    const value = monthlyPrice();
+    cachedPrice = { expires: Date.now() + 300_000, value };
+    value.catch(() => {
+      cachedPrice = undefined;
+    });
+  }
+  return cachedPrice.value.catch(() => null);
+}
 
 export const billingRouter = createTRPCRouter({
-  createCheckout: orgProcedure.mutation(async ({ ctx }) => {
-    const result = await createCheckout({
-      productId: env.CREEM_PRODUCT_ID,
-      // Echoed back on the success URL and every webhook so we can map the
-      // resulting Creem customer/subscription to this organization.
-      requestId: ctx.orgId,
-      successUrl: env.APP_URL,
-      metadata: { orgId: ctx.orgId },
-    });
-
-    if (!result.checkout_url) {
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "创建结算会话失败",
-      });
-    }
-
-    return { checkoutUrl: result.checkout_url };
-  }),
-
-  createPortalSession: orgProcedure.mutation(async ({ ctx }) => {
-    const billing = await getOrgBilling(ctx.orgId);
-
-    if (!billing.creemCustomerId) {
-      throw new TRPCError({
-        code: "FORBIDDEN",
-        message: "NO_CUSTOMER",
-      });
-    }
-
-    const result = await createBillingPortal(billing.creemCustomerId);
-
-    if (!result.customer_portal_link) {
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "创建客户中心会话失败",
-      });
-    }
-
-    return { portalUrl: result.customer_portal_link };
-  }),
-
-  getStatus: orgProcedure.query(async ({ ctx }) => {
-    const billing = await getOrgBilling(ctx.orgId);
-    const hasActiveSubscription = isBillingActive(billing);
-
-    // Estimate the current month's usage cost from recorded generations.
+  createCheckout: adminProcedure.mutation(({ ctx }) => startCheckout(ctx.orgId)),
+  createPortalSession: adminProcedure.mutation(({ ctx }) => startPortal(ctx.orgId)),
+  getStatus: orgProcedure.query(async ({ ctx: { orgId, canManage } }) => {
+    const configured = billingConfigured();
     const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const generations = await prisma.generation.findMany({
-      where: { orgId: ctx.orgId, createdAt: { gte: monthStart } },
-      select: { text: true },
-    });
-    const totalChars = generations.reduce((sum, g) => sum + g.text.length, 0);
-    const estimatedCostCents = Math.round(
-      (totalChars / 1000) * PRICE_PER_1K_CHARS_CENTS
-    );
-
+    const [account, period, price] = await Promise.all([
+      configured
+        ? prisma.billingAccount.findUnique({
+            where: { orgId },
+            include: {
+              subscriptions: {
+                orderBy: { periodEnd: "desc" },
+                include: {
+                  periods: {
+                    where: { start: { lte: now }, end: { gt: now }, revoked: true },
+                    select: { id: true },
+                    take: 1,
+                  },
+                },
+              },
+            },
+          })
+        : null,
+      currentPeriod(orgId),
+      configured ? displayPrice() : null,
+    ]);
+    const subscriptions = account?.subscriptions ?? [];
+    const sub =
+      subscriptions.find((s) => s.id === period?.subscriptionId) ??
+      subscriptions.find((s) => !["canceled", "incomplete_expired"].includes(s.status)) ??
+      subscriptions.at(0);
+    const status = account?.suspended
+      ? "suspended"
+      : sub?.status === "active" && sub.periods.length && !period
+        ? "refunded"
+        : sub?.status === "active" && sub.priceId !== env.STRIPE_PRICE_ID
+          ? "unsupported"
+          : (sub?.status ?? "none");
+    const quota = period?.quota ?? env.BILLING_MONTHLY_CHAR_LIMIT;
+    const used = period?.used ?? 0;
+    const reserved = period?.reserved ?? 0;
     return {
-      hasActiveSubscription,
-      customerId: billing.creemCustomerId,
-      estimatedCostCents,
+      canManage,
+      configured,
+      price,
+      billingEnabled: env.BILLING_ENABLED,
+      generationEnabled: env.GENERATION_ENABLED,
+      hasActiveSubscription: Boolean(period),
+      hasCustomer: Boolean(account),
+      status,
+      periodEnd: period?.end ?? sub?.periodEnd ?? null,
+      cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
+      quota,
+      used,
+      reserved,
+      remaining: period ? quota - used - reserved : 0,
     };
   }),
+  getUsageHistory: orgProcedure
+    .input(z.object({ cursor: z.string().max(128).optional() }).default({}))
+    .query(async ({ ctx: { orgId }, input: { cursor } }) => {
+      const items = await prisma.usageRecord.findMany({
+        where: { orgId },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 21,
+        ...(cursor ? { cursor: { id: cursor, orgId }, skip: 1 } : {}),
+        select: {
+          id: true,
+          chars: true,
+          createdAt: true,
+          state: true,
+          period: { select: { start: true, end: true } },
+          job: { select: { id: true, generationId: true, status: true } },
+        },
+      });
+      return { items: items.slice(0, 20), nextCursor: items.length > 20 ? items[19].id : undefined };
+    }),
 });

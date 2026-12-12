@@ -31,7 +31,7 @@ export function VoicePreviewPlaceholder() {
         </p>
       </div>
       <Button variant="outline" size="sm" asChild>
-        <Link href="mailto:business@codewithantonio.com">
+        <Link href="/help">
           <BookOpen />
           不知道如何操作？
         </Link>

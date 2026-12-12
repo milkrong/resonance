@@ -1,64 +1,30 @@
-import "server-only";
-import { clerkClient } from "@clerk/nextjs/server";
+import { prisma } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
+import { billingConfigured, env } from "./env";
 
-/**
- * Per-organization billing state.
- *
- * Creem has no external-customer lookup, so we persist the mapping from a Clerk
- * organization to its Creem customer/subscription on the organization's
- * `privateMetadata`. The Creem webhook (`/api/webhooks/creem`) keeps it in sync.
- */
-export type OrgBilling = {
-  creemCustomerId: string | null;
-  creemSubscriptionId: string | null;
-  status:
-    | "active"
-    | "trialing"
-    | "canceled"
-    | "expired"
-    | "paused"
-    | "none";
-  currentPeriodEnd: string | null;
-};
-
-const EMPTY_BILLING: OrgBilling = {
-  creemCustomerId: null,
-  creemSubscriptionId: null,
-  status: "none",
-  currentPeriodEnd: null,
-};
-
-const ACTIVE_STATUSES: OrgBilling["status"][] = ["active", "trialing"];
-
-export async function getOrgBilling(orgId: string): Promise<OrgBilling> {
-  const client = await clerkClient();
-  const org = await client.organizations.getOrganization({
-    organizationId: orgId,
-  });
-  const billing = org.privateMetadata?.creem as Partial<OrgBilling> | undefined;
-  return { ...EMPTY_BILLING, ...billing };
+export async function lockOrganization(tx: Prisma.TransactionClient, orgId: string) {
+  // Serialize checkout, subscription reconciliation and quota reservations per team.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${orgId}, 0))`;
 }
 
-export async function setOrgBilling(
-  orgId: string,
-  billing: Partial<OrgBilling>
-): Promise<void> {
-  const client = await clerkClient();
-  const current = await getOrgBilling(orgId);
-  await client.organizations.updateOrganizationMetadata(orgId, {
-    privateMetadata: { creem: { ...current, ...billing } },
+export function currentPeriod(orgId: string, db: Prisma.TransactionClient = prisma, now = new Date()) {
+  if (!billingConfigured()) return Promise.resolve(null);
+  return db.usagePeriod.findFirst({
+    where: {
+      start: { lte: now },
+      end: { gt: now },
+      revoked: false,
+      subscription: {
+        orgId,
+        status: "active",
+        priceId: env.STRIPE_PRICE_ID,
+        account: { suspended: false },
+      },
+    },
+    orderBy: { start: "desc" },
   });
 }
 
-export function isBillingActive(billing: OrgBilling): boolean {
-  return ACTIVE_STATUSES.includes(billing.status);
-}
-
-/** Convenience helper for subscription gating. */
-export async function hasActiveSubscription(orgId: string): Promise<boolean> {
-  try {
-    return isBillingActive(await getOrgBilling(orgId));
-  } catch {
-    return false;
-  }
+export async function hasActiveSubscription(orgId: string) {
+  return Boolean(await currentPeriod(orgId));
 }

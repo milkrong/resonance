@@ -1,0 +1,66 @@
+[
+  {
+    "name": "",
+    "description": "",
+    "category": "GENERAL",
+    "language": "zh-CN",
+    "file": "audio/1.wav",
+    "permission": {
+      "rightsHolder": "",
+      "evidenceFile": "permissions/1.pdf",
+      "grantedOn": "",
+      "validUntil": "",
+      "allowCloning": false,
+      "allowCommercialUse": false,
+      "allowSystemVoice": false
+    }
+  },
+  {
+    "name": "",
+    "description": "",
+    "category": "NARRATIVE",
+    "language": "zh-CN",
+    "file": "audio/2.wav",
+    "permission": {
+      "rightsHolder": "",
+      "evidenceFile": "permissions/2.pdf",
+      "grantedOn": "",
+      "validUntil": "",
+      "allowCloning": false,
+      "allowCommercialUse": false,
+      "allowSystemVoice": false
+    }
+  },
+  {
+    "name": "",
+    "description": "",
+    "category": "CONVERSATIONAL",
+    "language": "zh-CN",
+    "file": "audio/3.wav",
+    "permission": {
+      "rightsHolder": "",
+      "evidenceFile": "permissions/3.pdf",
+      "grantedOn": "",
+      "validUntil": "",
+      "allowCloning": false,
+      "allowCommercialUse": false,
+      "allowSystemVoice": false
+    }
+  },
+  {
+    "name": "",
+    "description": "",
+    "category": "VOICEOVER",
+    "language": "zh-CN",
+    "file": "audio/4.wav",
+    "permission": {
+      "rightsHolder": "",
+      "evidenceFile": "permissions/4.pdf",
+      "grantedOn": "",
+      "validUntil": "",
+      "allowCloning": false,
+      "allowCommercialUse": false,
+      "allowSystemVoice": false
+    }
+  }
+]

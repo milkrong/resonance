@@ -131,7 +131,7 @@ export function DashboardSidebar() {
     },
     {
       title: "帮助与支持",
-      url: "mailto:business@codewithantonio.com",
+      url: "/help",
       icon: Headphones,
     },
   ];
